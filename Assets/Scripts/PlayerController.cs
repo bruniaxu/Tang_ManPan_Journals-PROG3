@@ -12,11 +12,29 @@ public class PlayerController : MonoBehaviour
     private Rigidbody2D body;
     //task2
     private FacingDirection facingDirection = FacingDirection.left;
-    
+
+    public float apexHeight = 3f;
+    public float apexTime = 0.5f;
+    public float terminalSpeed = 20f;
+    public float coyoteTime = 0.1f;
+
+    public Vector2 groundCheckOffset = new Vector2(0f, -0.65f);
+    public Vector2 groundCheckSize = new Vector2(0.5f, 0.1f);
+    public LayerMask groundCheckMask;
+
+    private float gravity;
+    private float jumpVelocity;
+    private float coyoteTimer;
+    private bool isGrounded = false;
+    private bool isJumping = false;
 
     void Start()
     {
         body = GetComponent<Rigidbody2D>();
+
+        body.gravityScale = 0f;
+        gravity = -2f * apexHeight / Mathf.Pow(apexTime, 2);
+        jumpVelocity = 2f* apexHeight/apexTime;
     }
 
     void Update()
@@ -24,11 +42,23 @@ public class PlayerController : MonoBehaviour
         
         Vector2 playerInput = new Vector2();
 
+        checkForGround();
+
+        if (isGrounded)
+        {
+            coyoteTimer = coyoteTime;
+        }
+        else
+        {
+            coyoteTimer -= Time.deltaTime;
+        }
         // The input from the player needs to be determined and
         // then passed in the to the MovementUpdate which should
         // manage the actual movement of the character.
 
-        if(Keyboard.current != null)
+
+
+        if (Keyboard.current != null)
         {
             if(Keyboard.current.aKey.isPressed || Keyboard.current.leftArrowKey.isPressed)
             {
@@ -42,6 +72,13 @@ public class PlayerController : MonoBehaviour
 
         }
 
+        if (Keyboard.current.spaceKey.wasPressedThisFrame && !isJumping && (isGrounded || coyoteTimer > 0f))
+        {
+            isJumping = true;
+            coyoteTimer = 0f;
+            isGrounded = false;
+        }
+
         MovementUpdate(playerInput);
     }
 
@@ -50,6 +87,36 @@ public class PlayerController : MonoBehaviour
         float horizontalSpeed = playerInput.x * moveSpeed;
         body.linearVelocity = new Vector2(horizontalSpeed, body.linearVelocity.y);
     }
+
+    private void FixedUpdate()
+    {
+        float verticalSpeed = body.linearVelocity.y;
+
+        verticalSpeed += gravity * Time.fixedDeltaTime;
+        if(verticalSpeed < -terminalSpeed)
+        {
+            verticalSpeed = -terminalSpeed;
+        }
+
+        if (isJumping)
+        {
+            verticalSpeed = jumpVelocity;
+            isJumping= false;
+        }
+        body.linearVelocity = new Vector2(body.linearVelocity.x, verticalSpeed);
+
+    }
+
+    private void checkForGround()
+    {
+        isGrounded = Physics2D.OverlapBox(transform.position + (Vector3)groundCheckOffset, groundCheckSize, 0f, groundCheckMask);
+        if(isJumping || body.linearVelocity.y > 0.01f)
+        {
+            isGrounded = false;
+        }
+    }
+
+
 
     public bool IsWalking()
     {
@@ -61,11 +128,7 @@ public class PlayerController : MonoBehaviour
     }
     public bool IsGrounded()
     {
-        if(body.linearVelocity.y > -0.01f && body.linearVelocity.y < 0.01f)
-        {
-            return true;
-        }
-        return false;
+        return isGrounded;
     }
 
 
@@ -80,5 +143,10 @@ public class PlayerController : MonoBehaviour
             facingDirection = FacingDirection.right;
         }
         return facingDirection;
+    }
+
+    public void OnDrawGizmos()
+    {
+        Gizmos.DrawWireCube(transform.position+(Vector3)groundCheckOffset, groundCheckSize);
     }
 }
