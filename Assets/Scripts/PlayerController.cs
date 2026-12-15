@@ -234,6 +234,43 @@ public class PlayerController : MonoBehaviour
         return facingDirection;
     }
 
+    //new bounce function
+    private void OnCollisionEnter2D(Collision2D collision)
+    {
+        //look for bouncing block
+        BouncingBlock bouncingBlock = collision.gameObject.GetComponent<BouncingBlock>();
+
+        //ignore other objects contact when player is bouncing upwards
+        if (bouncingBlock == null || body.linearVelocity.y > 0.01f)
+        {
+            return;
+        }
+
+        //check for colliders
+        for (int i = 0; i < collision.contactCount; i++)
+        {
+            if (collision.GetContact(i).normal.y > 0.5f)
+            {
+                //stop an active dash so it cannot interrupt the bouncing
+                if (isDashing)
+                {
+                    isDashing = false;
+                    dashCooldownTimer = dashCooldown;
+                }
+
+                isJumping = false; 
+                isGrounded = false;
+                coyoteTimer = 0f;
+                //allow double jumping
+                canDoubleJump = true; 
+
+                //applying bouncing upward speed
+                body.linearVelocity = new Vector2(body.linearVelocity.x, bouncingBlock.bounceSpeed);
+                break; //only once
+            }
+        }
+    }
+
     public void OnDrawGizmos()
     {
         Gizmos.DrawWireCube(transform.position+(Vector3)groundCheckOffset, groundCheckSize);
