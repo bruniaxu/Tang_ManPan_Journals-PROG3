@@ -43,6 +43,8 @@ public class PlayerController : MonoBehaviour
     private float coyoteTimer;
     private bool isGrounded = false;
     private bool isJumping = false;
+    //stores jumps
+    private bool canDoubleJump = false;
 
     void Start()
     {
@@ -60,9 +62,11 @@ public class PlayerController : MonoBehaviour
 
         checkForGround();
 
+        //this part is changed from previous code for double jump mechanic
         if (isGrounded)
         {
             coyoteTimer = coyoteTime;
+            canDoubleJump = true; //reset the jumps when the player is on ground
         }
         else
         {
@@ -94,11 +98,25 @@ public class PlayerController : MonoBehaviour
                 playerInput.x += 1f;
             }
 
-            if (Keyboard.current.spaceKey.wasPressedThisFrame && !isJumping && (isGrounded || coyoteTimer > 0f))
+            //replaced to allow extra jumping for the player in air
+            if (Keyboard.current.spaceKey.wasPressedThisFrame && !isJumping && (isGrounded || coyoteTimer > 0f || canDoubleJump))
             {
+                //only allow extra jump when coyotetime or ground is unavailable
+                if (!isGrounded && coyoteTimer <= 0f)
+                {
+                    canDoubleJump = false;
+                }
+
                 isJumping = true;
                 coyoteTimer = 0f;
                 isGrounded = false;
+
+                //stop the dashing before jumping
+                if (isDashing)
+                {
+                    isDashing = false;
+                    dashCooldownTimer = dashCooldown; //starts cooldown when a jump stops the dash
+                }
             }
 
             //dash activate when its not on cooldown and isgrounded
