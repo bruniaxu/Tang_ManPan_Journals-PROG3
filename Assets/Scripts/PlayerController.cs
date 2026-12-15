@@ -22,6 +22,22 @@ public class PlayerController : MonoBehaviour
     public Vector2 groundCheckSize = new Vector2(0.5f, 0.1f);
     public LayerMask groundCheckMask;
 
+    //final assignment
+    //the dashing speed
+    public float dashSpeed = 12f;
+    //dash duration
+    public float dashDuration = 0.2f;
+    //cooldown for dash
+    public float dashCooldown = 0.6f;
+    //stores dash
+    private bool isDashing = false;
+    //stores time
+    private float dashTimer;
+    //stores cooldown
+    private float dashCooldownTimer;
+    //stores direction 
+    private float dashDirection;
+
     private float gravity;
     private float jumpVelocity;
     private float coyoteTimer;
@@ -52,31 +68,62 @@ public class PlayerController : MonoBehaviour
         {
             coyoteTimer -= Time.deltaTime;
         }
-        // The input from the player needs to be determined and
-        // then passed in the to the MovementUpdate which should
-        // manage the actual movement of the character.
 
+        //reduce the cooldown timer
+        if (dashCooldownTimer > 0f)
+        {
+            dashCooldownTimer -= Time.deltaTime;
+        }
 
+        //reduce the dashing timer while the player is dashing
+        if (isDashing)
+        {
+            dashTimer -= Time.deltaTime;
+        }
 
+        //movement of the character
         if (Keyboard.current != null)
         {
-            if(Keyboard.current.aKey.isPressed || Keyboard.current.leftArrowKey.isPressed)
+            if (Keyboard.current.aKey.isPressed || Keyboard.current.leftArrowKey.isPressed)
             {
                 playerInput.x -= 1f;
             }
 
-            if (Keyboard.current.dKey.isPressed || Keyboard.current.rightArrowKey.isPressed)
+            if (Keyboard.current.dKey.isPressed ||Keyboard.current.rightArrowKey.isPressed)
             {
                 playerInput.x += 1f;
             }
 
-        }
+            if (Keyboard.current.spaceKey.wasPressedThisFrame && !isJumping && (isGrounded || coyoteTimer > 0f))
+            {
+                isJumping = true;
+                coyoteTimer = 0f;
+                isGrounded = false;
+            }
 
-        if (Keyboard.current.spaceKey.wasPressedThisFrame && !isJumping && (isGrounded || coyoteTimer > 0f))
-        {
-            isJumping = true;
-            coyoteTimer = 0f;
-            isGrounded = false;
+            //dash activate when its not on cooldown and isgrounded
+            if (Keyboard.current.leftShiftKey.wasPressedThisFrame && isGrounded && !isDashing && dashCooldownTimer <= 0f)
+            {
+                isDashing = true; //dash as active
+                dashTimer = dashDuration; 
+
+                if (playerInput.x < 0f)
+                {
+                    dashDirection = -1f; //dash left when left is pressed
+                }
+                else if (playerInput.x > 0f)
+                {
+                    dashDirection = 1f; //dash right when right is pressed
+                }
+                else if (GetFacingDirection() == FacingDirection.left)
+                {
+                    dashDirection = -1f; //when character is not moving, use the left facing direction
+                }
+                else
+                {
+                    dashDirection = 1f; //use the right facing direction
+                }
+            }
         }
 
         MovementUpdate(playerInput);
@@ -85,6 +132,22 @@ public class PlayerController : MonoBehaviour
     private void MovementUpdate(Vector2 playerInput)
     {
         float horizontalSpeed = playerInput.x * moveSpeed;
+        //check whether dash movement should replace normal movement
+        if (isDashing)
+        {
+            //keep dashing across gaps and stop when the timer runs out
+            if (dashTimer <= 0f)
+            {
+                isDashing = false; //end dash
+                dashCooldownTimer = dashCooldown; //start cooldown
+            }
+            else
+            {
+                //apply dash speed in the direction saved
+                horizontalSpeed = dashDirection * dashSpeed;
+            }
+        }
+
         body.linearVelocity = new Vector2(horizontalSpeed, body.linearVelocity.y);
     }
 
@@ -92,19 +155,27 @@ public class PlayerController : MonoBehaviour
     {
         float verticalSpeed = body.linearVelocity.y;
 
-        verticalSpeed += gravity * Time.fixedDeltaTime;
-        if(verticalSpeed < -terminalSpeed)
+        //stop vertical movement while dashing across a gap
+        if (isDashing)
         {
-            verticalSpeed = -terminalSpeed;
+            verticalSpeed = 0f;
+        }
+        else
+        {
+            verticalSpeed += gravity * Time.fixedDeltaTime;
+            if (verticalSpeed < -terminalSpeed)
+            {
+                verticalSpeed = -terminalSpeed;
+            }
         }
 
         if (isJumping)
         {
             verticalSpeed = jumpVelocity;
-            isJumping= false;
+            isJumping = false;
         }
-        body.linearVelocity = new Vector2(body.linearVelocity.x, verticalSpeed);
 
+        body.linearVelocity = new Vector2(body.linearVelocity.x, verticalSpeed);
     }
 
     private void checkForGround()
