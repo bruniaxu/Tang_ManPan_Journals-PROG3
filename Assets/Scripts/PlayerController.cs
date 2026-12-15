@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using System;
 
 public class PlayerController : MonoBehaviour
 {
@@ -7,6 +8,19 @@ public class PlayerController : MonoBehaviour
     {
         left, right
     }
+
+    //animation states from week 13
+    public enum CharacterState
+    {
+        idle, walking, jumping, falling, dead
+    }
+
+    //tell the visuals when the state changes
+    public Action OnStateChanged;
+
+    //store the current animation state
+    public CharacterState CurrentState { get; private set; }
+
     //task1
     public float moveSpeed = 3f;
     private Rigidbody2D body;
@@ -53,6 +67,8 @@ public class PlayerController : MonoBehaviour
         body.gravityScale = 0f;
         gravity = -2f * apexHeight / Mathf.Pow(apexTime, 2);
         jumpVelocity = 2f* apexHeight/apexTime;
+        //start in the idle state
+        ChangeState(CharacterState.idle); 
     }
 
     void Update()
@@ -145,6 +161,54 @@ public class PlayerController : MonoBehaviour
         }
 
         MovementUpdate(playerInput);
+        MovementUpdate(playerInput);
+        UpdateCharacterState(); //choose the animation after checking movement
+    }
+
+    //new function for animation
+    private void UpdateCharacterState()
+    {
+        if (CurrentState == CharacterState.dead)
+        {
+            return;
+        }
+
+        if (isJumping)
+        {
+            ChangeState(CharacterState.jumping); //show jumping
+        }
+        else if (isDashing)
+        {
+            ChangeState(CharacterState.walking); //use walking during a dash
+        }
+        else if (isGrounded)
+        {
+            if (IsWalking())
+            {
+                ChangeState(CharacterState.walking);
+            }
+            else
+            {
+                ChangeState(CharacterState.idle);
+            }
+        }
+        else if (body.linearVelocity.y > 0f)
+        {
+            ChangeState(CharacterState.jumping); //show jumping while moving up
+        }
+        else
+        {
+            ChangeState(CharacterState.falling); //show falling while moving down
+        }
+    }
+
+    //notify the visuals only when the state changes
+    private void ChangeState(CharacterState state)
+    {
+        if (CurrentState == state) return;
+
+        CurrentState = state;
+        OnStateChanged?.Invoke();
     }
 
     private void MovementUpdate(Vector2 playerInput)
